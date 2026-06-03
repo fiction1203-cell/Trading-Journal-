@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>TradeLog v2</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#00d4aa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TradeLog">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#0a0c0f;--surface:#111318;--surface2:#181c23;--border:#1e242e;--border2:#252d3a;--accent:#00d4aa;--accent2:#0099ff;--red:#ff4560;--green:#00d4aa;--yellow:#f4c430;--text:#e8edf5;--text2:#8892a4;--text3:#4a5568;--font-display:'Bebas Neue',sans-serif;--font-body:'Noto Sans KR',sans-serif;--font-mono:'JetBrains Mono',monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100vh;overflow-x:hidden}
+.onboarding{position:fixed;inset:0;background:var(--bg);z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.onboarding.hidden{display:none}
+.ob-logo{font-family:var(--font-display);font-size:36px;letter-spacing:4px;color:var(--accent);margin-bottom:8px}
+.ob-sub{font-size:12px;color:var(--text3);margin-bottom:48px;letter-spacing:2px}
+.ob-step{width:100%;max-width:360px}
+.ob-title{font-family:var(--font-display);font-size:22px;letter-spacing:2px;color:var(--text);margin-bottom:8px}
+.ob-desc{font-size:12px;color:var(--text2);margin-bottom:24px;line-height:1.7}
+.ruleset-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}
+.ruleset-card{background:var(--surface2);border:2px solid var(--border2);border-radius:12px;padding:16px 12px;cursor:pointer;transition:all 0.2s;text-align:center}
+.ruleset-card:hover{border-color:var(--accent2)}
+.ruleset-card.selected{border-color:var(--accent);background:rgba(0,212,170,0.08)}
+.ruleset-icon{font-size:28px;margin-bottom:8px}
+.ruleset-name{font-size:13px;font-weight:700;margin-bottom:4px}
+.ruleset-desc{font-size:10px;color:var(--text3);line-height:1.5}
+.mts-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}
+.mts-card{background:var(--surface2);border:2px solid var(--border2);border-radius:12px;padding:14px;cursor:pointer;transition:all 0.2s;text-align:center}
+.mts-card:hover{border-color:var(--accent2)}
+.mts-card.selected{border-color:var(--accent);background:rgba(0,212,170,0.08)}
+.mts-icon{font-size:24px;margin-bottom:6px}
+.mts-name{font-size:13px;font-weight:700}
+.ob-btn{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000;border:none;border-radius:12px;padding:16px;font-family:var(--font-display);font-size:18px;letter-spacing:2px;cursor:pointer;transition:all 0.2s}
+.ob-btn:disabled{opacity:0.3;cursor:not-allowed}
+.ob-dots{display:flex;gap:6px;justify-content:center;margin-bottom:32px}
+.ob-dot{width:6px;height:6px;border-radius:50%;background:var(--border2)}
+.ob-dot.active{background:var(--accent);width:20px;border-radius:3px}
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.header-logo{font-family:var(--font-display);font-size:20px;letter-spacing:2px;color:var(--accent)}
+.header-logo span{color:var(--text2)}
+.header-right{display:flex;align-items:center;gap:10px}
+.mode-pill{font-family:var(--font-mono);font-size:11px;padding:4px 10px;border-radius:20px;font-weight:700;cursor:pointer}
+.mode-A{background:rgba(0,212,170,0.15);color:var(--green);border:1px solid var(--green)}
+.mode-B{background:rgba(244,196,48,0.15);color:var(--yellow);border:1px solid var(--yellow)}
+.mode-D{background:rgba(255,69,96,0.15);color:var(--red);border:1px solid var(--red)}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--text3)}
+.sync-dot.synced{background:var(--green)}
+.sync-dot.syncing{background:var(--yellow);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border)}
+.tab{flex:1;padding:13px 4px;text-align:center;font-size:11px;font-weight:500;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.page{display:none;padding:16px 16px 80px}
+.page.active{display:block}
+.section-title{font-family:var(--font-display);font-size:16px;letter-spacing:2px;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.upload-box{background:var(--surface2);border:1.5px dashed var(--border2);border-radius:12px;padding:18px 10px;text-align:center;cursor:pointer;transition:all 0.2s;overflow:hidden}
+.upload-box:hover{border-color:var(--accent)}
+.upload-box.has-image{border-style:solid;border-color:var(--accent)}
+.upload-box input{display:none}
+.upload-icon{font-size:26px;margin-bottom:6px}
+.upload-label{font-size:11px;color:var(--text2);font-weight:500}
+.upload-preview{width:100%;height:110px;object-fit:cover;border-radius:8px;display:none}
+.upload-box.has-image .upload-preview{display:block}
+.upload-box.has-image .upload-icon,.upload-box.has-image .upload-label{display:none}
+.parse-btn{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000;border:none;border-radius:12px;padding:15px;font-family:var(--font-display);font-size:17px;letter-spacing:2px;cursor:pointer;transition:all 0.2s;margin-bottom:16px}
+.parse-btn:disabled{opacity:0.3;cursor:not-allowed}
+.save-btn{width:100%;background:var(--surface2);color:var(--accent);border:1.5px solid var(--accent);border-radius:12px;padding:15px;font-family:var(--font-display);font-size:17px;letter-spacing:2px;cursor:pointer;transition:all 0.2s;margin-top:8px}
+.save-btn:hover{background:var(--accent);color:#000}
+.parsed-card{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:14px;margin-bottom:14px}
+.parsed-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}
+.parsed-row:last-child{border-bottom:none}
+.parsed-key{font-size:11px;color:var(--text3);font-family:var(--font-mono)}
+.parsed-val{font-size:13px;font-weight:600;font-family:var(--font-mono)}
+.positive{color:var(--green)}
+.negative{color:var(--red)}
+.neutral{color:var(--yellow)}
+.field-group{margin-bottom:14px}
+.field-label{font-size:11px;color:var(--text3);font-family:var(--font-mono);letter-spacing:1px;margin-bottom:5px;display:block}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+input[type=text],input[type=number],textarea,select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:11px 12px;color:var(--text);font-family:var(--font-body);font-size:14px;outline:none;transition:border-color 0.2s}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{resize:none;line-height:1.6}
+select option{background:var(--surface2)}
+.tier-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;font-family:var(--font-mono)}
+.tier-1{background:rgba(0,212,170,0.15);color:var(--green);border:1px solid var(--green)}
+.tier-2{background:rgba(0,153,255,0.15);color:var(--accent2);border:1px solid var(--accent2)}
+.tier-3{background:rgba(255,69,96,0.15);color:var(--red);border:1px solid var(--red)}
+.tier-4{background:rgba(244,196,48,0.15);color:var(--yellow);border:1px solid var(--yellow)}
+.warning-box{background:rgba(255,69,96,0.08);border:1px solid rgba(255,69,96,0.3);border-radius:10px;padding:11px 13px;margin-bottom:14px;font-size:12px;color:var(--red);line-height:1.6}
+.ok-box{background:rgba(0,212,170,0.06);border:1px solid rgba(0,212,170,0.2);border-radius:10px;padding:11px 13px;margin-bottom:14px;font-size:12px;color:var(--green);line-height:1.6}
+.info-box{background:rgba(0,153,255,0.06);border:1px solid rgba(0,153,255,0.2);border-radius:10px;padding:11px 13px;margin-bottom:14px;font-size:12px;color:var(--accent2);line-height:1.6}
+.journal-card{background:var(--surface2);border:1px solid var(--border2);border-radius:14px;margin-bottom:14px;overflow:hidden;transition:border-color 0.2s}
+.journal-card:hover{border-color:var(--accent)}
+.jc-header{padding:13px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.jc-ticker{font-family:var(--font-display);font-size:20px;letter-spacing:1px}
+.jc-status{font-size:11px;font-family:var(--font-mono);padding:3px 10px;border-radius:20px}
+.status-open{background:rgba(0,153,255,0.15);color:var(--accent2)}
+.status-profit{background:rgba(0,212,170,0.15);color:var(--green)}
+.status-loss{background:rgba(255,69,96,0.15);color:var(--red)}
+.jc-body{padding:13px 14px}
+.jc-chart{width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:10px}
+.jc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.stat-box{background:var(--surface);border-radius:8px;padding:7px 8px;text-align:center}
+.stat-label{font-size:9px;color:var(--text3);margin-bottom:2px}
+.stat-val{font-family:var(--font-mono);font-size:12px;font-weight:600}
+.jc-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.jc-tag{font-size:10px;font-family:var(--font-mono);padding:3px 8px;border-radius:6px}
+.jc-reason{font-size:12px;color:var(--text2);line-height:1.7;padding:9px 11px;background:var(--surface);border-radius:8px;margin-bottom:8px}
+.jc-reason-label{font-size:9px;color:var(--text3);font-family:var(--font-mono);margin-bottom:3px}
+.ai-feedback{background:linear-gradient(135deg,rgba(0,212,170,0.05),rgba(0,153,255,0.05));border:1px solid rgba(0,212,170,0.2);border-radius:10px;padding:11px 13px;margin-top:8px}
+.ai-feedback-title{font-size:9px;color:var(--accent);font-family:var(--font-mono);letter-spacing:1px;margin-bottom:7px}
+.ai-fb-item{display:flex;gap:7px;margin-bottom:5px;font-size:12px;line-height:1.5}
+.ai-fb-item:last-child{margin-bottom:0}
+.sell-btn{width:100%;background:rgba(255,69,96,0.08);border:1px solid rgba(255,69,96,0.3);color:var(--red);border-radius:10px;padding:11px;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.2s;margin-top:8px}
+.sell-btn:hover{background:rgba(255,69,96,0.15)}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.stats-card{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:14px;text-align:center}
+.stats-num{font-family:var(--font-display);font-size:30px;line-height:1;margin-bottom:3px}
+.stats-desc{font-size:10px;color:var(--text3)}
+.ruleset-info{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:14px;margin-bottom:18px}
+.ri-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ri-name{font-family:var(--font-display);font-size:16px;letter-spacing:1px;color:var(--accent)}
+.ri-change{font-size:11px;color:var(--text3);cursor:pointer;text-decoration:underline}
+.ri-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px}
+.ri-row:last-child{border-bottom:none}
+.ri-key{color:var(--text3);font-family:var(--font-mono);font-size:10px}
+.checklist{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.cl-item{display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s}
+.cl-item:last-child{border-bottom:none}
+.cl-item:hover{background:var(--surface)}
+.cl-circle{width:20px;height:20px;border-radius:50%;border:2px solid var(--border2);flex-shrink:0;margin-top:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;font-size:10px}
+.cl-item.checked .cl-circle{background:var(--accent);border-color:var(--accent);color:#000}
+.cl-text{font-size:13px;line-height:1.5}
+.cl-text.danger{color:var(--red)}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:200;display:none;align-items:flex-end}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px 20px 0 0;padding:18px 16px 40px;width:100%;max-height:85vh;overflow-y:auto;animation:slideUp 0.3s ease}
+@keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-handle{width:40px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 18px}
+.modal-title{font-family:var(--font-display);font-size:20px;letter-spacing:2px;color:var(--accent);margin-bottom:14px}
+.mode-btn{width:100%;padding:14px;border-radius:10px;border:1.5px solid;font-family:var(--font-display);font-size:18px;letter-spacing:2px;cursor:pointer;margin-bottom:8px;transition:all 0.2s}
+.loading-overlay{position:fixed;inset:0;background:rgba(10,12,15,0.92);z-index:300;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+.loading-overlay.show{display:flex}
+.loader{width:38px;height:38px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-family:var(--font-mono);font-size:12px;color:var(--accent);letter-spacing:2px}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--accent);color:#000;padding:9px 18px;border-radius:20px;font-size:13px;font-weight:600;opacity:0;transition:all 0.3s;z-index:400;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.empty-state{text-align:center;padding:50px 20px;color:var(--text3)}
+.empty-icon{font-size:44px;margin-bottom:10px}
+.empty-text{font-size:13px;line-height:1.8}
+.divider{height:1px;background:var(--border);margin:16px 0}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="onboarding" id="onboarding">
+  <div class="ob-logo">TRADELOG</div>
+  <div class="ob-sub">나만의 매매일지 · v2</div>
+  <div class="ob-step" id="ob-step1">
+    <div class="ob-dots"><div class="ob-dot active"></div><div class="ob-dot"></div></div>
+    <div class="ob-title">매매 스타일 선택</div>
+    <div class="ob-desc">본인의 매매 스타일에 맞는 룰북을 선택하세요.<br>나중에 언제든 변경 가능해요.</div>
+    <div class="ruleset-grid">
+      <div class="ruleset-card" onclick="selectRuleset('scalping',this)"><div class="ruleset-icon">🎯</div><div class="ruleset-name">스캘핑</div><div class="ruleset-desc">분~시간 단위<br>손절 -1% / 목표 +1%</div></div>
+      <div class="ruleset-card" onclick="selectRuleset('daytrading',this)"><div class="ruleset-icon">⚡</div><div class="ruleset-name">단타</div><div class="ruleset-desc">당일 청산<br>손절 -2% / 목표 +3%</div></div>
+      <div class="ruleset-card" onclick="selectRuleset('swing',this)"><div class="ruleset-icon">📈</div><div class="ruleset-name">스윙</div><div class="ruleset-desc">며칠~수주<br>손절 -5% / 목표 +10%</div></div>
+      <div class="ruleset-card" onclick="selectRuleset('longterm',this)"><div class="ruleset-icon">🏔️</div><div class="ruleset-name">장기</div><div class="ruleset-desc">수개월~1년+<br>손절 -15% / 목표 +30%</div></div>
+    </div>
+    <button class="ob-btn" id="ob-btn1" onclick="goStep(2)" disabled>다음 →</button>
+  </div>
+  <div class="ob-step" id="ob-step2" style="display:none">
+    <div class="ob-dots"><div class="ob-dot"></div><div class="ob-dot active"></div></div>
+    <div class="ob-title">증권사 MTS 선택</div>
+    <div class="ob-desc">스크린샷 파싱 정확도를 높이기 위해<br>사용 중인 MTS를 선택해주세요.</div>
+    <div class="mts-grid">
+      <div class="mts-card" onclick="selectMts('mirae',this)"><div class="mts-icon">🟠</div><div class="mts-name">미래에셋</div></div>
+      <div class="mts-card selected" onclick="selectMts('kiwoom',this)"><div class="mts-icon">🟥</div><div class="mts-name">키움증권</div></div>
+      <div class="mts-card" onclick="selectMts('samsung',this)"><div class="mts-icon">🟦</div><div class="mts-name">삼성증권</div></div>
+      <div class="mts-card" onclick="selectMts('toss',this)"><div class="mts-icon">🟣</div><div class="mts-name">토스</div></div>
+      <div class="mts-card" onclick="selectMts('other',this)"><div class="mts-icon">⬜</div><div class="mts-name">기타</div></div>
+    </div>
+    <button class="ob-btn" onclick="finishOnboarding()">시작하기 →</button>
+  </div>
+</div>
+
+<div class="header">
+  <div class="header-logo">TRADE<span>LOG</span></div>
+  <div class="header-right">
+    <div class="sync-dot" id="syncDot"></div>
+    <div class="mode-pill mode-A" id="modePill" onclick="openModal('modeModal')">MODE A</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('new')">📸 새 매매</div>
+  <div class="tab" onclick="switchTab('log')">📋 일지</div>
+  <div class="tab" onclick="switchTab('stats')">📊 통계</div>
+  <div class="tab" onclick="switchTab('check')">✅ 체크</div>
+</div>
+
+<div class="page active" id="page-new">
+  <div class="section-title">스크린샷 업로드</div>
+  <div class="upload-grid">
+    <div class="upload-box" id="chartBox" onclick="document.getElementById('chartInput').click()">
+      <input type="file" id="chartInput" accept="image/*" onchange="handleUpload(this,'chart')">
+      <div class="upload-icon">📈</div><div class="upload-label">차트 화면</div>
+      <img class="upload-preview" id="chartPreview">
+    </div>
+    <div class="upload-box" id="balanceBox" onclick="document.getElementById('balanceInput').click()">
+      <input type="file" id="balanceInput" accept="image/*" onchange="handleUpload(this,'balance')">
+      <div class="upload-icon">💼</div><div class="upload-label">잔고 화면</div>
+      <img class="upload-preview" id="balancePreview">
+    </div>
+  </div>
+  <button class="parse-btn" id="parseBtn" onclick="parseImages()" disabled>AI 자동 분석 →</button>
+  <div id="parsedSection" style="display:none">
+    <div class="section-title">파싱 결과</div>
+    <div class="parsed-card" id="parsedCard"></div>
+    <div id="tierWarning"></div><div id="ruleWarning"></div>
+    <div class="divider"></div>
+    <div class="section-title">매매 정보 입력</div>
+    <div class="field-group"><label class="field-label">목표가 & 이유</label><div class="field-row"><input type="number" id="targetPrice" placeholder="$0.00" step="0.01"><input type="text" id="targetReason" placeholder="이유"></div></div>
+    <div class="field-group"><label class="field-label">손절가 & 이유</label><div class="field-row"><input type="number" id="stopPrice" placeholder="$0.00" step="0.01"><input type="text" id="stopReason" placeholder="이유"></div></div>
+    <div class="field-group"><label class="field-label">진입 이유</label><textarea id="entryReason" rows="3" placeholder="펀더멘털, 기술적 분석, 촉매..."></textarea></div>
+    <div class="field-group"><label class="field-label">투자 유형</label><select id="tradeType"><option value="swing-short">단기 스윙 (1-2주)</option><option value="swing-long">장기 스윙 (1개월+)</option><option value="day">당일</option></select></div>
+    <button class="save-btn" onclick="saveTrade()">☁️ Supabase 저장 →</button>
+  </div>
+</div>
+
+<div class="page" id="page-log">
+  <div class="section-title">매매 일지</div>
+  <div id="journalList"></div>
+</div>
+
+<div class="page" id="page-stats">
+  <div class="section-title">내 룰북</div>
+  <div class="ruleset-info" id="rulesetInfo"></div>
+  <div class="section-title">통계</div>
+  <div class="stats-grid">
+    <div class="stats-card"><div class="stats-num positive" id="statWinRate">—</div><div class="stats-desc">Win Rate</div></div>
+    <div class="stats-card"><div class="stats-num" style="color:var(--accent2)" id="statTotal">—</div><div class="stats-desc">총 매매</div></div>
+    <div class="stats-card"><div class="stats-num positive" id="statAvgProfit">—</div><div class="stats-desc">평균 수익</div></div>
+    <div class="stats-card"><div class="stats-num negative" id="statAvgLoss">—</div><div class="stats-desc">평균 손실</div></div>
+    <div class="stats-card"><div class="stats-num neutral" id="statRR">—</div><div class="stats-desc">손익비 (RR)</div></div>
+    <div class="stats-card"><div class="stats-num" id="statExpectancy">—</div><div class="stats-desc">기대값</div></div>
+  </div>
+  <div class="section-title">Tier 현황</div>
+  <div class="parsed-card">
+    <div class="parsed-row"><span class="parsed-key">TIER 1</span><span class="parsed-val" style="font-size:10px">SOXL · TQQQ · ORCU · BITU · GLD</span></div>
+    <div class="parsed-row"><span class="parsed-key">TIER 2</span><span class="parsed-val" style="font-size:10px">PLTU · MSTR · TSLA · DPST · GGLL</span></div>
+    <div class="parsed-row"><span class="parsed-key">TIER 3 🚫</span><span class="parsed-val negative" style="font-size:10px">KORU · IREN · MSFU · GDXU · BMNR…</span></div>
+  </div>
+</div>
+
+<div class="page" id="page-check">
+  <div class="section-title">진입 전 체크</div>
+  <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between">
+    <div><div style="font-size:10px;color:var(--text3);margin-bottom:3px">완료</div><div style="font-family:var(--font-display);font-size:26px;color:var(--accent)" id="checkCount">0/8</div></div>
+    <button onclick="resetChecklist()" style="background:var(--surface);border:1px solid var(--border2);color:var(--text2);padding:7px 12px;border-radius:8px;font-size:11px;cursor:pointer">초기화</button>
+  </div>
+  <div class="checklist">
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">Tier 1 또는 Tier 2 종목인가?</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">펀더멘털 한 줄 설명 가능한가?</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">지정가로 진입가 미리 정했나?</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">Stop loss OCO 설정했나?</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">비중 ≤15%, Stop%×비중% ≤2%?</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">Cooling-off 끝났나?</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">시초가 1시간 경과했나?</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text">오늘 Mode 확인했나?</div></div>
+  </div>
+  <div style="background:rgba(255,69,96,0.04);border:1px solid rgba(255,69,96,0.15);border-radius:12px;overflow:hidden;margin-bottom:16px">
+    <div style="padding:10px 14px;font-size:10px;color:var(--red);font-family:var(--font-mono);letter-spacing:1px">🚫 진입 금지 신호</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text danger">"이번엔 다르다" 생각이 떠오름</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text danger">수면 5시간 미만 / 야간 콜 직후</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text danger">시계 자주 봄 (FOMO 신호)</div></div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-circle">✓</div><div class="cl-text danger">금요일 + 명확한 catalyst 없음</div></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="sellModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">매도 기록</div>
+    <input type="hidden" id="sellTradeId">
+    <div class="field-group"><label class="field-label">매도가 ($)</label><input type="number" id="sellPrice" placeholder="$0.00" step="0.01"></div>
+    <div class="field-group"><label class="field-label">매도 이유</label><textarea id="sellReason" rows="3" placeholder="목표가 달성 / 손절 / thesis 변화..."></textarea></div>
+    <button class="parse-btn" onclick="completeSell()">AI 피드백 받기 →</button>
+    <button onclick="closeModal('sellModal')" style="width:100%;background:none;border:none;color:var(--text3);padding:12px;cursor:pointer;font-size:13px">취소</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modeModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">오늘 MODE 설정</div>
+    <button class="mode-btn" onclick="setMode('A')" style="border-color:var(--green);background:rgba(0,212,170,0.1);color:var(--green)">MODE A — 정상</button>
+    <div style="font-size:11px;color:var(--text3);margin:-4px 0 12px 4px">본업 정상, 수면 6h+, VIX &lt; 25</div>
+    <button class="mode-btn" onclick="setMode('B')" style="border-color:var(--yellow);background:rgba(244,196,48,0.1);color:var(--yellow)">MODE B — 방어</button>
+    <div style="font-size:11px;color:var(--text3);margin:-4px 0 12px 4px">사이즈 50%, Tier 1만, 금요일 금지</div>
+    <button class="mode-btn" onclick="setMode('D')" style="border-color:var(--red);background:rgba(255,69,96,0.1);color:var(--red)">MODE D — LOCKDOWN 🚫</button>
+    <div style="font-size:11px;color:var(--text3);margin:-4px 0 12px 4px">야간 콜 직후, 수면 5h 미만, 큰 손실 후</div>
+    <button onclick="closeModal('modeModal')" style="width:100%;background:none;border:none;color:var(--text3);padding:12px;cursor:pointer;font-size:13px">닫기</button>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loader"></div>
+  <div class="loading-text" id="loadingText">분석 중...</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL='https://eynxxwdpvizaxetjyhui.supabase.co';
+const SUPABASE_KEY='sb_publishable_5EjyX2xUIuQL6JVMmTsN9g_wReNZFDt';
+const{createClient}=supabase;
+const db=createClient(SUPABASE_URL,SUPABASE_KEY);
+const TIER3=['KORU','IREN','MSFU','GDXU','BMNR','VIXX','BMNU','RXRX','TEM','FIG','NUKZ','OKLO','NNE','CETY'];
+const TIER1=['SOXL','TQQQ','ORCU','BITU','GLD'];
+const TIER2=['PLTU','MSTR','TSLA','DPST','GGLL'];
+let trades=[];
+let currentMode=localStorage.getItem('tl_mode')||'A';
+let currentRuleset=JSON.parse(localStorage.getItem('tl_ruleset')||'null');
+let selectedMts=localStorage.getItem('tl_mts')||'kiwoom';
+let selectedRulesetStyle=null;
+let uploadedImages={chart:null,balance:null};
+let currentParsed=null;
+
+async function init(){
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  }
+  if(localStorage.getItem('tl_onboarded')){
+    document.getElementById('onboarding').classList.add('hidden');
+    await loadFromSupabase();
+    updateModePill();
+    renderRulesetInfo();
+  }
+  checkConn();
+}
+async function checkConn(){
+  try{const{error}=await db.from('trades').select('id').limit(1);setSynced(!error);}catch{setSynced(false);}
+}
+function setSynced(v){document.getElementById('syncDot').className=v?'sync-dot synced':'sync-dot';}
+function setSyncing(v){document.getElementById('syncDot').className=v?'sync-dot syncing':'sync-dot synced';}
+
+function selectRuleset(style,el){
+  document.querySelectorAll('.ruleset-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');selectedRulesetStyle=style;
+  document.getElementById('ob-btn1').disabled=false;
+}
+function selectMts(mts,el){
+  document.querySelectorAll('.mts-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');selectedMts=mts;
+}
+function goStep(n){
+  document.getElementById('ob-step1').style.display=n===1?'block':'none';
+  document.getElementById('ob-step2').style.display=n===2?'block':'none';
+}
+async function finishOnboarding(){
+  const rs={swing:{maxLoss:-5,targetGain:10,maxPos:15,name:'스윙 트레이더'},daytrading:{maxLoss:-2,targetGain:3,maxPos:10,name:'단타 트레이더'},longterm:{maxLoss:-15,targetGain:30,maxPos:20,name:'장기 투자자'},scalping:{maxLoss:-1,targetGain:1,maxPos:5,name:'스캘핑'}};
+  currentRuleset=rs[selectedRulesetStyle];
+  localStorage.setItem('tl_ruleset',JSON.stringify(currentRuleset));
+  localStorage.setItem('tl_mts',selectedMts);
+  localStorage.setItem('tl_onboarded','1');
+  document.getElementById('onboarding').classList.add('hidden');
+  await loadFromSupabase();updateModePill();renderRulesetInfo();showToast('설정 완료!');
+}
+
+async function loadFromSupabase(){
+  setSyncing(true);
+  try{const{data,error}=await db.from('trades').select('*').order('created_at',{ascending:false});
+  if(!error&&data){trades=data;renderJournal();updateStats();}}catch(e){console.error(e);}
+  setSyncing(false);
+}
+async function saveTradeToSupabase(trade){
+  setSyncing(true);
+  try{const{data,error}=await db.from('trades').insert([trade]).select();
+  if(!error&&data){trades.unshift(data[0]);setSyncing(false);return data[0];}}catch(e){console.error(e);}
+  setSyncing(false);return null;
+}
+async function updateTradeInSupabase(id,updates){
+  setSyncing(true);
+  try{const{error}=await db.from('trades').update(updates).eq('id',id);
+  if(!error){const t=trades.find(t=>t.id===id);if(t)Object.assign(t,updates);}}catch(e){console.error(e);}
+  setSyncing(false);
+}
+
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['new','log','stats','check'][i]===name));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(name==='log')renderJournal();
+  if(name==='stats'){updateStats();renderRulesetInfo();}
+}
+function handleUpload(input,type){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    uploadedImages[type]=e.target.result;
+    document.getElementById(type+'Preview').src=e.target.result;
+    document.getElementById(type+'Box').classList.add('has-image');
+    if(uploadedImages.chart&&uploadedImages.balance)document.getElementById('parseBtn').disabled=false;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function parseImages(){
+  showLoading(getMtsName()+' 화면 분석 중...');
+  try{
+    const res=await fetch('/api/parse',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        chartImage:uploadedImages.chart.split(',')[1],
+        balanceImage:uploadedImages.balance.split(',')[1],
+        mtsHint:getMtsHint()
+      })
+    });
+    if(!res.ok)throw new Error('API error '+res.status);
+    currentParsed=await res.json();
+    renderParsed(currentParsed);hideLoading();
+    document.getElementById('parsedSection').style.display='block';
+  }catch(e){hideLoading();showToast('분석 실패 - 다시 시도');console.error(e);}
+}
+function getMtsName(){return{mirae:'미래에셋',kiwoom:'키움',samsung:'삼성',toss:'토스',other:'MTS'}[selectedMts]||'MTS';}
+function getMtsHint(){return{mirae:'미래에셋증권 MTS. 해외주식 잔고에서 평균단가, 보유수량, 평가손익을 찾으세요.',kiwoom:'키움증권 MTS. 해외잔고 화면에서 매입금액, 보유수량, 평가손익을 찾으세요.',samsung:'삼성증권 MTS. 해외주식 잔고에서 매입가, 수량, 손익을 찾으세요.',toss:'토스증권 MTS. 보유주식 화면에서 평균매입가, 수량, 수익률을 찾으세요.',other:'증권사 MTS. 종목명, 매입가, 수량, 손익 정보를 찾으세요.'}[selectedMts]||'';}
+function getTier(t){if(!t)return'unknown';const u=t.toUpperCase();if(TIER3.includes(u))return'3';if(TIER1.includes(u))return'1';if(TIER2.includes(u))return'2';return'4';}
+
+function renderParsed(p){
+  const tier=getTier(p.ticker);
+  document.getElementById('parsedCard').innerHTML=`
+    <div class="parsed-row"><span class="parsed-key">종목</span><span class="parsed-val">${p.ticker||'—'} <span class="tier-badge tier-${tier}">TIER ${tier}</span></span></div>
+    <div class="parsed-row"><span class="parsed-key">종목명</span><span class="parsed-val">${p.name||'—'}</span></div>
+    <div class="parsed-row"><span class="parsed-key">매입단가</span><span class="parsed-val">$${(p.entryPrice||0).toFixed(2)}</span></div>
+    <div class="parsed-row"><span class="parsed-key">보유수량</span><span class="parsed-val">${p.quantity||'—'}주</span></div>
+    <div class="parsed-row"><span class="parsed-key">매입금액</span><span class="parsed-val">$${(p.totalAmount||0).toFixed(2)}</span></div>
+    <div class="parsed-row"><span class="parsed-key">평가손익</span><span class="parsed-val ${(p.unrealizedPnl||0)>=0?'positive':'negative'}">${(p.unrealizedPnl||0)>=0?'+':''}$${(p.unrealizedPnl||0).toFixed(2)} (${(p.unrealizedPnlPct||0).toFixed(2)}%)</span></div>`;
+  document.getElementById('tierWarning').innerHTML=tier==='3'?`<div class="warning-box">🚫 <strong>TIER 3 블랙리스트</strong><br>${p.ticker} 진입 금지. Rule 1 위반.</div>`:tier==='4'?`<div class="warning-box">⚠️ 미분류 종목 — Tier 4. 자본 2-3%만.</div>`:`<div class="ok-box">✅ Tier ${tier} — 진입 가능 범위</div>`;
+  document.getElementById('ruleWarning').innerHTML=currentRuleset?`<div class="info-box">📋 <strong>${currentRuleset.name}</strong> · 손절 ${currentRuleset.maxLoss}% / 목표 +${currentRuleset.targetGain}% / 최대비중 ${currentRuleset.maxPos}%</div>`:'';
+}
+
+async function saveTrade(){
+  if(!currentParsed){showToast('이미지를 먼저 파싱해주세요');return;}
+  const tp=parseFloat(document.getElementById('targetPrice').value);
+  const sp=parseFloat(document.getElementById('stopPrice').value);
+  const er=document.getElementById('entryReason').value;
+  if(!tp||!sp||!er){showToast('목표가, 손절가, 진입이유를 입력해주세요');return;}
+  showLoading('Supabase에 저장 중...');
+  const trade={ticker:currentParsed.ticker,name:currentParsed.name,tier:getTier(currentParsed.ticker),entry_price:currentParsed.entryPrice,quantity:currentParsed.quantity,total_amount:currentParsed.totalAmount,target_price:tp,target_reason:document.getElementById('targetReason').value,stop_price:sp,stop_reason:document.getElementById('stopReason').value,entry_reason:er,trade_type:document.getElementById('tradeType').value,status:'open',chart_img:uploadedImages.chart,balance_img:uploadedImages.balance,unrealized_pnl:currentParsed.unrealizedPnl,unrealized_pnl_pct:currentParsed.unrealizedPnlPct};
+  const saved=await saveTradeToSupabase(trade);hideLoading();
+  if(saved){showToast('✅ Supabase 저장 완료');uploadedImages={chart:null,balance:null};currentParsed=null;['chartBox','balanceBox'].forEach(id=>document.getElementById(id).classList.remove('has-image'));document.getElementById('parseBtn').disabled=true;document.getElementById('parsedSection').style.display='none';['targetPrice','targetReason','stopPrice','stopReason','entryReason'].forEach(id=>document.getElementById(id).value='');switchTab('log');}
+  else showToast('저장 실패 - 연결 확인');
+}
+
+function renderJournal(){
+  const el=document.getElementById('journalList');
+  if(!trades.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">📒</div><div class="empty-text">아직 기록된 매매가 없어요.<br>첫 일지를 만들어보세요.</div></div>`;return;}
+  el.innerHTML=trades.map(t=>renderCard(t)).join('');
+}
+function renderCard(t){
+  const ep=t.entry_price||0,sp=t.sell_price,tp=t.target_price,stp=t.stop_price;
+  const isOpen=t.status==='open';
+  const pnlPct=isOpen?(t.unrealized_pnl_pct||0):ep?((sp-ep)/ep*100):0;
+  const sc=isOpen?'status-open':pnlPct>=0?'status-profit':'status-loss';
+  const st=isOpen?'보유중':pnlPct>=0?`+${pnlPct.toFixed(2)}%`:`${pnlPct.toFixed(2)}%`;
+  const tier=getTier(t.ticker);
+  const rr=ep&&tp&&stp?Math.abs((tp-ep)/(stp-ep)).toFixed(2):'—';
+  return`<div class="journal-card">
+    <div class="jc-header"><div><div class="jc-ticker">${t.ticker||'?'} <span class="tier-badge tier-${tier}" style="font-size:9px">T${tier}</span></div><div style="font-size:10px;color:var(--text3);margin-top:2px">${t.name||''} · ${(t.created_at||'').split('T')[0]}</div></div><span class="jc-status ${sc}">${st}</span></div>
+    <div class="jc-body">
+      ${t.chart_img?`<img class="jc-chart" src="${t.chart_img}">`:''}
+      <div class="jc-stats"><div class="stat-box"><div class="stat-label">매입가</div><div class="stat-val">$${ep.toFixed(2)}</div></div><div class="stat-box"><div class="stat-label">목표가</div><div class="stat-val positive">$${(tp||0).toFixed(2)}</div></div><div class="stat-box"><div class="stat-label">손절가</div><div class="stat-val negative">$${(stp||0).toFixed(2)}</div></div></div>
+      <div class="jc-tags">${ep&&tp?`<span class="jc-tag" style="background:rgba(0,212,170,0.1);color:var(--green)">목표 +${((tp-ep)/ep*100).toFixed(1)}%</span>`:''}${ep&&stp?`<span class="jc-tag" style="background:rgba(255,69,96,0.1);color:var(--red)">손절 ${((stp-ep)/ep*100).toFixed(1)}%</span>`:''}<span class="jc-tag" style="background:rgba(244,196,48,0.1);color:var(--yellow)">RR ${rr}</span></div>
+      <div class="jc-reason"><div class="jc-reason-label">진입 이유</div>${t.entry_reason||'—'}</div>
+      ${t.sell_price?`<div class="jc-reason" style="border-left:2px solid var(--red)"><div class="jc-reason-label">매도 이유</div>${t.sell_reason||'—'} · $${t.sell_price}</div>`:''}
+      ${t.feedback?renderFeedback(t.feedback):''}
+      ${isOpen?`<button class="sell-btn" onclick="openSellModal(${t.id})">매도 기록 추가 →</button>`:''}
+    </div></div>`;
+}
+function renderFeedback(fb){
+  if(typeof fb==='string'){try{fb=JSON.parse(fb);}catch{return'';}}
+  return`<div class="ai-feedback"><div class="ai-feedback-title">⚡ AI FEEDBACK</div><div class="ai-fb-item"><span>📈</span><span>${fb.profit||''}</span></div><div class="ai-fb-item"><span>📉</span><span>${fb.loss||''}</span></div><div class="ai-fb-item"><span>🎯</span><span>${fb.improve||''}</span></div>${fb.ruleCheck?`<div class="ai-fb-item"><span>📋</span><span>${fb.ruleCheck}</span></div>`:''}</div>`;
+}
+
+function openSellModal(id){document.getElementById('sellTradeId').value=id;document.getElementById('sellPrice').value='';document.getElementById('sellReason').value='';document.getElementById('sellModal').classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function openModal(id){document.getElementById(id).classList.add('open');}
+
+async function completeSell(){
+  const id=parseInt(document.getElementById('sellTradeId').value);
+  const sp=parseFloat(document.getElementById('sellPrice').value);
+  const sr=document.getElementById('sellReason').value;
+  if(!sp||!sr){showToast('매도가와 매도이유를 입력해주세요');return;}
+  const trade=trades.find(t=>t.id===id);if(!trade)return;
+  closeModal('sellModal');showLoading('AI 피드백 생성 중...');
+  const ep=trade.entry_price||0;
+  const pct=ep?((sp-ep)/ep*100):0;
+  const rr=ep&&trade.target_price&&trade.stop_price?Math.abs((trade.target_price-ep)/(trade.stop_price-ep)).toFixed(2):'?';
+  let fb;
+  try{
+    const res=await fetch('/api/feedback',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        ticker:trade.ticker,tier:getTier(trade.ticker),
+        rulesetName:currentRuleset?.name||'스윙',
+        entryPrice:ep,sellPrice:sp,pct:pct.toFixed(2),
+        targetPrice:trade.target_price,stopPrice:trade.stop_price,rr,
+        entryReason:trade.entry_reason,sellReason:sr
+      })
+    });
+    fb=await res.json();
+  }catch{fb={profit:'매도 완료',loss:'AI 일시 불가',improve:'룰북 준수 계속',ruleCheck:'수동 확인'};}
+  const updates={sell_price:sp,sell_reason:sr,status:pct>=0?'profit':'loss',closed_at:new Date().toISOString(),feedback:fb};
+  await updateTradeInSupabase(id,updates);
+  hideLoading();renderJournal();updateStats();showToast('✅ 매도 기록 완료');
+}
+
+function updateStats(){
+  const closed=trades.filter(t=>t.status!=='open');
+  const wins=closed.filter(t=>t.sell_price&&t.entry_price&&t.sell_price>t.entry_price);
+  const losses=closed.filter(t=>t.sell_price&&t.entry_price&&t.sell_price<=t.entry_price);
+  const wr=closed.length?(wins.length/closed.length*100).toFixed(0)+'%':'—';
+  const avgPv=wins.length?wins.reduce((s,t)=>s+((t.sell_price-t.entry_price)/t.entry_price*100),0)/wins.length:0;
+  const avgLv=losses.length?Math.abs(losses.reduce((s,t)=>s+((t.sell_price-t.entry_price)/t.entry_price*100),0)/losses.length):0;
+  const wrN=closed.length?wins.length/closed.length:0;
+  document.getElementById('statWinRate').textContent=wr;
+  document.getElementById('statTotal').textContent=trades.length;
+  document.getElementById('statAvgProfit').textContent=wins.length?'+'+avgPv.toFixed(1)+'%':'—';
+  document.getElementById('statAvgLoss').textContent=losses.length?(-avgLv).toFixed(1)+'%':'—';
+  document.getElementById('statRR').textContent=avgLv?(avgPv/avgLv).toFixed(2):'—';
+  document.getElementById('statExpectancy').textContent=closed.length?((wrN*avgPv-(1-wrN)*avgLv)).toFixed(2)+'%':'—';
+}
+function renderRulesetInfo(){
+  const el=document.getElementById('rulesetInfo');
+  if(!currentRuleset){el.innerHTML='<div style="font-size:12px;color:var(--text3)">룰북 미설정</div>';return;}
+  el.innerHTML=`<div class="ri-header"><div class="ri-name">${currentRuleset.name}</div><div class="ri-change" onclick="localStorage.removeItem('tl_onboarded');location.reload()">변경</div></div><div class="ri-row"><span class="ri-key">손절 기준</span><span class="negative">${currentRuleset.maxLoss}%</span></div><div class="ri-row"><span class="ri-key">목표 수익</span><span class="positive">+${currentRuleset.targetGain}%</span></div><div class="ri-row"><span class="ri-key">최대 비중</span><span>${currentRuleset.maxPos}%</span></div>`;
+}
+
+function setMode(m){currentMode=m;localStorage.setItem('tl_mode',m);updateModePill();closeModal('modeModal');showToast('Mode '+m+' 설정됨');}
+function updateModePill(){const p=document.getElementById('modePill');p.textContent='MODE '+currentMode;p.className='mode-pill mode-'+currentMode;}
+function toggleCheck(item){item.classList.toggle('checked');const total=document.querySelectorAll('.cl-item').length;const checked=document.querySelectorAll('.cl-item.checked').length;document.getElementById('checkCount').textContent=checked+'/'+total;}
+function resetChecklist(){document.querySelectorAll('.cl-item').forEach(i=>i.classList.remove('checked'));document.getElementById('checkCount').textContent='0/8';}
+function showLoading(t){document.getElementById('loadingText').textContent=t||'분석 중...';document.getElementById('loadingOverlay').classList.add('show');}
+function hideLoading(){document.getElementById('loadingOverlay').classList.remove('show');}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+init();
+</script>
+</body>
+</html>
